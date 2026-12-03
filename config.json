@@ -1,0 +1,64 @@
+{
+  "modelo": {
+    "dim": 256,
+    "camadas": 6,
+    "cabecas": 8,
+    "experts": 8,
+    "experts_por_token": 2,
+    "dim_ff": 320,
+    "dropout": 0.0,
+    "contexto_max": 32768
+  },
+  "treino": {
+    "lr": 0.0003,
+    "beta1": 0.9,
+    "beta2": 0.95,
+    "peso_decay": 0.1,
+    "aquecimento": 100,
+    "grad_clip": 1.0,
+    "aux_experts": 0.01,
+    "precisao_mista": false,
+    "acumulo": 1,
+    "semente": 42,
+    "validacao_frac": 0.02,
+    "log_cada": 50,
+    "val_cada": 200,
+    "val_max_janelas": 64,
+    "salvar_cada": 100,
+    "passos_extra": 300,
+    "revisao_frac": 0.25
+  },
+  "fases": {
+    "fase1": {
+      "nome": "Base de texto longo (sem chamadas)",
+      "pasta": "dados/fase1",
+      "passos": 600,
+      "lote": 8,
+      "seq": 4096,
+      "lr": 0.0003,
+      "checkpointar": true
+    },
+    "fase2": {
+      "nome": "Texto aumentado",
+      "pasta": "dados/fase2",
+      "passos": 2000,
+      "lote": 64,
+      "seq": 128,
+      "lr": 0.0004
+    },
+    "fase3": {
+      "nome": "Texto bem elaborado",
+      "pasta": "dados/fase3",
+      "passos": 1500,
+      "lote": 64,
+      "seq": 256,
+      "lr": 0.0003
+    }
+  },
+  "geracao": {
+    "temperatura": 0.3,
+    "top_k": 40,
+    "max_tokens": 200,
+    "max_pesquisas": 3
+  }
+}

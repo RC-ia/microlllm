@@ -1,0 +1,224 @@
+MODELO EXECUTOR MoE - MANUAL
+============================
+
+O QUE É ISTO
+------------
+Um modelo de linguagem pequeno (cerca de 10 milhões de parâmetros) do tipo
+"Mistura de Especialistas" (MoE), feito para ser um EXECUTOR: ele recebe
+pedidos, executa ações e, quando precisa de alguma informação, faz uma
+pesquisa em vez de tentar "lembrar". O conhecimento fica fora do modelo.
+
+É um modelo de teste. A ideia é validar o processo todo (treino em fases,
+treino contínuo, pesquisa) num tamanho pequeno e rápido antes de partir
+para um modelo de 100 ou 200 milhões.
+
+
+COMO USAR EM 3 PASSOS (sem digitar nenhum comando)
+--------------------------------------------------
+1) Dê duplo clique em TREINAR.bat
+   - Escolha a opção "Automático" e tecle Enter.
+   - Na primeira vez, ele mesmo cria textos de exemplo e treina as 3 fases.
+   - Dura cerca de 20 minutos numa GTX 1050 Ti.
+   - Se interromper (Ctrl+C, falta de luz...), é só rodar de novo: ele
+     continua de onde parou.
+
+2) Dê duplo clique em CONVERSAR.bat
+   - Digite pedidos e tecle Enter. Exemplos:
+       olá
+       ligue a luz da cozinha
+       qual é a capital da França?
+       como está o tempo em Curitiba hoje?
+       me lembre de tomar água às 15h
+       Bom dia! Preciso marcar uma reunião de projeto, sexta às 14h.
+       Verifique se há sala livre, avise a Ana e crie um lembrete.
+   - Quando aparecer "[pesquisa]", é o modelo pedindo uma informação.
+     O "[resultado]" é a resposta, e o modelo continua a partir dela.
+   - Comandos: /limpar (começa outra conversa) e /sair.
+
+3) Para treinar tudo de novo do zero: apague a pasta "checkpoints".
+
+
+AS 3 FASES (TREINAMENTO CONTÍNUO)
+---------------------------------
+Cada fase usa textos próprios e começa a partir do modelo que a fase
+anterior deixou pronto. Para não esquecer o que só as fases antigas
+ensinavam, cada fase também relê os textos das anteriores em 25% dos
+passos (config.json -> "revisao_frac"). Sem isso, a fase 3 apagava o que
+a fase 2 tinha ensinado.
+
+  fase1  Base de texto longo         textos corridos de 20 mil a 32 mil
+         (sem chamadas)               tokens, sem marcadores, para formar
+                                     a base da linguagem
+  fase2  Texto aumentado             frases completas, pedidos com detalhes
+  fase3  Texto bem elaborado         pedidos longos, com várias etapas
+
+- Para treinar uma fase isolada: TREINAR.bat e escolha o número da fase.
+- Para continuar treinando uma fase que já terminou: escolha a fase de novo
+  e responda "s". Ela treina mais "passos_extra" passos (config.json).
+
+
+USANDO OS SEUS PRÓPRIOS TEXTOS
+------------------------------
+1) Coloque arquivos .txt nas pastas:
+      dados\fase1    dados\fase2    dados\fase3
+   (pode ter subpastas. Os arquivos exemplo_fase*.txt são só demonstração:
+   pode apagá-los.)
+
+2) Separe cada exemplo do seguinte com uma linha em branco e mantenha o
+   formato de conversa:
+
+      Usuario: ligue a luz da cozinha
+      Executor: Ok, liguei a luz da cozinha.
+      <acao>ligar</acao> <objeto>luz cozinha</objeto>
+
+      Usuario: qual é a capital da França?
+      Executor: <pesquisar>capital da França</pesquisar>
+      Resultado: A capital da França é Paris.
+      Executor: A capital da França é Paris.
+
+   Regras do formato:
+   - "Usuario:" é o pedido e "Executor:" é a resposta do modelo.
+   - Ações vão em <acao>verbo</acao> <objeto>objeto</objeto>.
+   - Quando o executor precisa de um dado, ele pesquisa com
+     <pesquisar>consulta</pesquisar>. A linha "Resultado:" é a resposta da
+     fonte de dados (o modelo não inventa essa linha).
+   - O modelo NÃO é cobrado pelas linhas "Usuario:", pelo marcador
+     "Executor:" nem pelas linhas "Resultado:". Ele só é cobrado pelo que
+     escreve depois do marcador. Assim aprende a transformar o pedido em
+     pesquisa ou ação e a responder usando o resultado, sem decorar fatos.
+   - Por isso, faça os fatos dos seus exemplos variarem. Se toda pergunta
+     sobre o mesmo assunto tiver sempre a mesma resposta, o modelo vai
+     decorar a resposta em vez de aprender a ler o resultado.
+
+3) Para continuar treinando com textos novos (o modelo nunca para de
+   aprender): acrescente os .txt na pasta da última fase e rode a fase de
+   novo. Se preferir, crie uma fase nova copiando um bloco em config.json:
+
+      "fase4": {
+        "nome": "Meus textos novos",
+        "pasta": "dados/fase4",
+        "passos": 800, "lote": 32, "seq": 256, "lr": 0.0003
+      }
+
+   Crie também a pasta dados\fase4 com os .txt. A fase nova aparece no menu
+   e começa a partir do modelo da fase 3.
+
+
+LIGANDO UMA PESQUISA DE VERDADE
+-------------------------------
+Abra pesquisa.py e troque o corpo da função pesquisar() por uma chamada à
+sua API favorita (Google, Bing, Wikipedia, um banco de dados próprio...).
+O contrato é simples: recebe a consulta (texto) e devolve a resposta (texto).
+Hoje a função responde a partir de dados\base_exemplo.json, que é um
+modelo de demonstração: capitais, tempo, salas e definições como "o que é
+python". Perguntas sobre assuntos que não estão cadastrados recebem
+"Nada encontrado sobre esse assunto".
+
+Quanto mais específica for a resposta da fonte de dados, mais fácil para o
+modelo. E os seus textos de treino devem usar o mesmo formato de consulta
+que a sua função pesquisar() entende.
+
+Os textos de exemplo usam nomes inventados e fatos sorteados na hora (uma
+capital diferente a cada vez, um tempo diferente a cada vez). Isso obriga
+o modelo a copiar a resposta da linha "Resultado:" em vez de decorar.
+
+
+CONFIG.JSON - O QUE DÁ PARA AJUSTAR
+-----------------------------------
+  modelo          tamanho da rede. Não mude no meio de um treino (o modelo
+                  salvo tem um tamanho fixo; para mudar, apague "checkpoints").
+  treino          ritmo do aprendizado (lr, aquecimento...). Os padrões já
+                  funcionam; mexa só se souber o que está fazendo.
+    passos_extra  quantos passos a mais quando você repete uma fase concluída.
+    revisao_frac  fração dos passos que relê os textos das fases anteriores
+                  (0,25 = 25%). Se for 0, o modelo esquece as fases antigas.
+  fases           para cada fase: "passos" (quanto treina), "lote" (quantos
+                  textos por vez), "seq" (tamanho do texto por vez) e "lr".
+                  Se faltar memória da placa de vídeo, diminua "lote".
+  geracao         temperatura (criatividade) e top_k na conversa. O padrão
+                  é 0,3: um executor deve errar menos por sorteio.
+
+"Perda" é o número que o treino mostra: quanto menor, melhor. A "perda de
+validação" é medida em textos que o modelo nunca viu, e é a melhor forma de
+saber se ele está realmente aprendendo. Ela é calculada só nas respostas.
+
+
+PROVA FIXA
+----------
+Ao fim do treino automático, e também pela opção "Fazer a prova" do menu,
+o programa faz 16 pedidos sem sorteio e confere três coisas:
+
+  1. o modelo transforma o pedido na pesquisa certa;
+  2. ele gera as ações certas;
+  3. a resposta final contém a informação devolvida pela fonte de dados.
+
+O item 3 é o que mostra se ele está usando o resultado ou decorando: como
+os fatos dos textos de treino são sorteados, decorar não adianta.
+
+
+O QUE ESPERAR DE UM MODELO DE 10 MILHÕES
+----------------------------------------
+É muito pequeno. Com os textos de exemplo, ele aprende o formato e acerta
+pedidos parecidos com os do treino, mas:
+- erra ou inventa palavras de vez em quando;
+- só sabe fazer o que viu nos textos (não entende qualquer pedido);
+- a "pesquisa" ainda é a de demonstração.
+
+O objetivo aqui é confirmar que o processo funciona. A qualidade vem do
+tamanho maior e, principalmente, de mais e melhores textos.
+
+
+RECEITAS PARA OS PRÓXIMOS MODELOS
+---------------------------------
+Mude a parte "modelo" do config.json e apague a pasta "checkpoints".
+Valores conferidos com este mesmo código:
+
+  100 milhões:    "dim": 512, "camadas": 12, "cabecas": 8,
+                  "experts": 8, "experts_por_token": 2, "dim_ff": 768
+                  (97,9 milhões no total; 41,1 milhões ativos por token)
+
+  200 milhões:    "dim": 768, "camadas": 12, "cabecas": 12,
+                  "experts": 8, "experts_por_token": 2, "dim_ff": 1024
+                  (198,7 milhões no total; 85,3 milhões ativos por token)
+
+Atenção: uma GTX 1050 Ti (4 GB) não aguenta treinar esses tamanhos. Vai ser
+preciso uma placa com 12 GB ou mais (ou treinar na nuvem), bem mais textos
+que os de exemplo e mais passos por fase.
+
+
+SE ALGO DER ERRADO
+------------------
+"config.json tem um erro de formatação"
+    Abra o config.json e corrija, ou apague o arquivo: ele nasce de novo
+    com os valores padrão na próxima vez que você rodar.
+
+"o tamanho do modelo em config.json é diferente"
+    Você mudou o tamanho do modelo depois de treinar. Apague a pasta
+    "checkpoints" para começar do zero.
+
+"CUDA out of memory" (falta memória na placa de vídeo)
+    Diminua "lote" da fase no config.json (por exemplo, de 32 para 16).
+
+Textos com acentos aparecendo estranhos na janela preta
+    Os arquivos .bat já ajustam isso. Se abrir o programa de outro jeito,
+    rode antes o comando:  chcp 65001
+
+
+ARQUIVOS (para quem tiver curiosidade)
+-------------------------------------
+  TREINAR.bat / CONVERSAR.bat   duplo clique para abrir
+  config.json                   todos os ajustes
+  treinar.py                    menu e rotina de treino
+  conversar.py                  a conversa (com o ciclo de pesquisa)
+  modelo.py                     a rede MoE propriamente dita
+  dados.py                      leitura dos textos .txt
+  pesquisa.py                   fonte de informações do executor
+  prova.py                      prova fixa: 16 pedidos para verificar o treino
+  gerar_dados_exemplo.py        cria os textos de demonstração
+  tokenizador.py                transforma texto em números para o modelo
+  dados\                        textos de cada fase
+  checkpoints\                  o modelo salvo (ultimo.pt é o mais recente)
+  logs\historico.csv            histórico de perdas do treino
+  kaggle\                       treino automático no Kaggle e site para baixar
+                                o modelo com túnel do Cloudflare (veja o
+                                LEIA-ME-KAGGLE.txt dessa pasta)
