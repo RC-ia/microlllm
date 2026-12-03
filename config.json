@@ -1,4 +1,5 @@
 {
+  "modo": "automatico",
   "modelo": {
     "dim": 256,
     "camadas": 6,

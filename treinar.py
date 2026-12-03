@@ -37,6 +37,9 @@ ARQ_STATUS = os.path.join(PASTA_CKPT, "status.json")
 ARQ_HISTORICO = os.path.join(PASTA_LOGS, "historico.csv")
 
 CONFIG_PADRAO = {
+    # "menu" = mostra as opções ao abrir TREINAR.bat
+    # "automatico" = treina as fases na ordem, sem perguntar nada (útil no Kaggle)
+    "modo": "menu",
     "modelo": {
         "dim": 256,
         "camadas": 6,
@@ -496,6 +499,14 @@ def main():
     fases = list(cfg["fases"])
     device = dispositivo()
     total, ativos = contar_parametros(ModeloMoE(cfg["modelo"], 1.0, VOCAB))
+
+    # Tag de modo automático: sem menu e sem precisar digitar opção alguma.
+    # No Kaggle também entra automatico só pelo fato de estar em /kaggle/working.
+    modo = str(cfg.get("modo", "menu")).strip().lower()
+    if modo.startswith("auto") or os.path.isdir("/kaggle/working"):
+        print("Modo automático ativado (chave 'modo' do config.json). Treinando as fases na ordem...")
+        treinar_tudo(cfg)
+        return
 
     while True:
         st = ler_status()
