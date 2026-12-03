@@ -1,0 +1,19 @@
+TREINO BALANCEADO EM DUAS GPUs
+===============================
+
+Requisitos: PyTorch com suporte CUDA e duas GPUs visíveis (por exemplo,
+`nvidia-smi` deve listar as duas). Execute na raiz do projeto:
+
+    python -m torch.distributed.run --standalone --nproc_per_node=2 treinar_duas_gpus.py
+
+O script reaproveita o `config.json` e os checkpoints do treinador normal. O
+valor `lote` de cada fase é tratado como lote GLOBAL e dividido igualmente
+entre as GPUs; por exemplo, lote 64 significa 32 exemplos por GPU em cada
+passo. As duas GPUs processam lotes diferentes, sincronizam os gradientes e
+atualizam o mesmo modelo. Para manter a divisão equilibrada, cada lote global
+deve ser divisível por 2.
+
+O modo distribuído executa as fases automaticamente, sem menu interativo. Os
+checkpoints e o histórico são gravados apenas pelo processo principal, evitando
+colisões entre as GPUs. O treino em uma única GPU continua disponível pelo
+`TREINAR.bat`/`treinar.py` como antes.
