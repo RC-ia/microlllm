@@ -35,7 +35,7 @@
       "pasta": "dados/fase1",
       "passos": 400,
       "lote": 1,
-      "seq": 32768,
+      "seq": 512,
       "lr": 0.0003,
       "checkpointar": true
     },
@@ -43,8 +43,8 @@
       "nome": "Texto aumentado",
       "pasta": "dados/fase2",
       "passos": 3000,
-      "lote": 32,
-      "seq": 1024,
+      "lote": 1,
+      "seq": 512,
       "lr": 0.0004,
       "amostragem": "mensagens"
     },
@@ -52,8 +52,8 @@
       "nome": "Texto bem elaborado",
       "pasta": "dados/fase3",
       "passos": 2200,
-      "lote": 14,
-      "seq": 2304,
+      "lote": 1,
+      "seq": 512,
       "lr": 0.0003,
       "amostragem": "mensagens"
     }
