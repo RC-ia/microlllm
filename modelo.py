@@ -16,7 +16,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.checkpoint import checkpoint
 
-from tokenizador import BOS, EOS, VOCAB, Tokenizador
+from tokenizador import BOS, EOS, PAD, VOCAB, Tokenizador
 
 
 class RoPE(nn.Module):
@@ -214,6 +214,7 @@ def gerar(modelo, ids, max_novos=200, temperatura=0.8, top_k=40, parar_em=(), de
         logits, _ = modelo(x)
         logits = logits[0, -1].float() / max(1e-5, temperatura)
         logits[BOS] = float("-inf")
+        logits[PAD] = float("-inf")
         if top_k and top_k > 0:
             corte = torch.topk(logits, min(top_k, logits.numel())).values[-1]
             logits[logits < corte] = float("-inf")

@@ -127,7 +127,11 @@ PESSOAS_DESC = ["um inventor do século passado", "uma pintora famosa", "um expl
                 "uma cientista premiada", "um escritor de contos", "uma cantora de música tradicional",
                 "um arquiteto de pontes", "uma médica de uma cidade pequena", "um jogador de um esporte esquecido",
                 "uma professora de uma vila de pescadores"]
-NAO_ENCONTRADO = ("Nada encontrado sobre esse assunto.",
+TEMAS_TEXTO = ["história natural", "tecnologia", "cozinha", "geografia", "economia doméstica",
+               "educação", "saúde", "transportes", "cultura", "meio ambiente"]
+AREAS_USO = ["limpeza", "escritório", "cozinha", "jardim", "oficina", "escola"]
+LOCAIS_PESSOA = ["em uma cidade pequena", "na capital", "no interior do país", "em uma vila de pescadores"]
+NAO_ENCONTRADO = ("Nenhum resultado relevante encontrado para essa consulta. Verifique a ortografia ou tente outras palavras.",
                   "Não encontrei essa informação agora. Posso tentar de outra forma?")
 
 
@@ -136,7 +140,10 @@ def criar_base(semente=7):
     na conversa: tempo, capitais, salas e algumas definições."""
     rnd = random.Random(semente)
     return {
-        "tempo": {c: {q: {"condicao": rnd.choice(CONDICOES), "temperatura": rnd.randint(10, 35)}
+        "tempo": {c: {q: {"condicao": rnd.choice(CONDICOES),
+                          "temperatura": (t := rnd.randint(10, 35)),
+                          "minima": t - rnd.randint(4, 8),
+                          "vento": rnd.choice(["calmo", "moderado", "forte"])}
                       for q in ("hoje", "amanha")} for c in CIDADES},
         "capitais": {"Brasil": ["do Brasil", "Brasília"], "Portugal": ["de Portugal", "Lisboa"],
                      "França": ["da França", "Paris"], "Japão": ["do Japão", "Tóquio"],
@@ -170,15 +177,20 @@ def _pesquisa(consulta, contexto=None, resultado=None):
 
 def _tempo(rnd):
     """Tempo sorteado na hora, para obrigar a copiar do resultado."""
-    return {"condicao": rnd.choice(CONDICOES), "temperatura": rnd.randint(10, 35)}
+    t = rnd.randint(10, 35)
+    return {"condicao": rnd.choice(CONDICOES), "temperatura": t,
+            "minima": t - rnd.randint(4, 8), "vento": rnd.choice(["calmo", "moderado", "forte"])}
 
 
 def _resultado_tempo(cidade, quando, info):
-    return f"{cidade} {quando}: {info['condicao']}, {info['temperatura']} graus."
+    return (f"Previsão do tempo - {cidade} ({quando}). {info['condicao'].capitalize()} durante o dia, "
+            f"com máxima de {info['temperatura']} graus e mínima de {info['minima']} graus. "
+            f"Vento {info['vento']}. Fonte: serviço meteorológico.")
 
 
 def _frase_tempo(info):
-    return f"{FRASE_TEMPO[info['condicao']]}, com {info['temperatura']} graus"
+    return (f"a previsão é de {info['condicao']}, com máxima de {info['temperatura']} graus "
+            f"e mínima de {info['minima']} graus. O vento deve ficar {info['vento']}")
 
 
 def _alvo(obj, comodo=None):
@@ -206,37 +218,64 @@ def _palavra(rnd):
 
 
 def _capital_ficticia(rnd):
-    """Devolve (consulta, frase do resultado). A capital é sorteada na hora."""
+    """Devolve (consulta, resultado, resposta). Capital e população sorteados na hora."""
     nome, artigo = rnd.choice(PAISES_FICTICIOS)
     capital = rnd.choice(CAPITAIS_FICTICIAS)
-    return f"capital {artigo}", f"A capital {artigo} é {capital}."
+    populacao = rnd.choice(["120 mil", "260 mil", "430 mil", "780 mil", "1,2 milhão"])
+    resultado = (f"Enciclopédia - {nome}. A capital {artigo} é {capital}. "
+                 f"A cidade concentra os órgãos administrativos e tem cerca de {populacao} habitantes. "
+                 f"Fonte: enciclopédia.")
+    resposta = (f"A capital {artigo} é {capital}. Segundo a referência consultada, "
+                f"{capital} é o centro administrativo de {nome}, com cerca de {populacao} habitantes.")
+    return f"capital {artigo}", resultado, resposta
 
 
 def _sala(rnd, dia, h):
-    """Devolve (consulta, frase do resultado). A sala é sorteada na hora."""
+    """Devolve (consulta, resultado). A sala e a capacidade são sorteadas na hora."""
     consulta = f"sala livre {dia} {h}h"
     if rnd.random() < 0.25:
-        return consulta, f"Nenhuma sala livre {dia} às {h}h."
-    return consulta, f"Sala {rnd.randint(1, 4)} está livre {dia} às {h}h."
+        return consulta, (f"Agenda de salas - {dia}. Nenhuma sala livre {dia} às {h}h. "
+                          f"Há horários disponíveis em outros dias. Fonte: sistema de agendamento.")
+    numero = rnd.randint(1, 4)
+    capacidade = 10 + numero * 5
+    return consulta, (f"Agenda de salas - {dia}. Sala {numero} está livre {dia} às {h}h. "
+                      f"Capacidade para {capacidade} pessoas. Fonte: sistema de agendamento.")
 
 
 def _aberta(rnd):
-    """Uma pergunta aberta sobre um assunto inventado, com a resposta sorteada
-    na hora. Devolve (pergunta, consulta, resultado, resposta)."""
+    """Uma pergunta aberta sobre um assunto inventado. O resultado imita um
+    trecho de enciclopédia/manual e a resposta é mais elaborada, mas continua
+    copiando do resultado os fatos sorteados na hora.
+    Devolve (pergunta, consulta, resultado, resposta)."""
     pergunta_t, consulta_t, tipo = rnd.choice(ABERTAS)
     t, p, (n, _) = _palavra(rnd), _palavra(rnd), rnd.choice(PAISES_FICTICIOS)
     v = {"t": t, "T": t.capitalize(), "p": p, "P": p.capitalize(), "n": n}
     if tipo == "def":
-        resposta = f"{v['T']} é {rnd.choice(DEFINICOES)}."
+        definicao, tema = rnd.choice(DEFINICOES), rnd.choice(TEMAS_TEXTO)
+        resultado = (f"Artigo de referência - {v['T']}. {v['T']} é {definicao}. "
+                     f"A descrição aparece em textos introdutórios sobre {tema}. Fonte: enciclopédia.")
+        resposta = (f"Segundo a referência consultada, {v['T']} é {definicao}. "
+                    f"Esse termo aparece com frequência em textos sobre {tema}.")
     elif tipo == "uso":
-        resposta = f"{v['T']} serve para {rnd.choice(USOS)}."
+        uso, area = rnd.choice(USOS), rnd.choice(AREAS_USO)
+        resultado = (f"Guia prático - {v['T']}. {v['T']} serve para {uso}. "
+                     f"É comum em tarefas de {area}. Fonte: manual de uso.")
+        resposta = (f"A referência diz que {v['T']} serve para {uso}. "
+                    f"É comum encontrá-lo em tarefas de {area}.")
     elif tipo == "pessoa":
-        resposta = f"{v['P']} foi {rnd.choice(PESSOAS_DESC)}."
+        desc, local = rnd.choice(PESSOAS_DESC), rnd.choice(LOCAIS_PESSOA)
+        resultado = (f"Biografia - {v['P']}. {v['P']} foi {desc}. Viveu {local}. "
+                     f"Fonte: dicionário biográfico.")
+        resposta = f"Segundo a biografia consultada, {v['P']} foi {desc} e viveu {local}."
     else:
-        resposta = f"A capital de {n} é {rnd.choice(CAPITAIS_FICTICIAS)}."
+        capital, populacao = rnd.choice(CAPITAIS_FICTICIAS), rnd.choice(["90 mil", "310 mil", "720 mil"])
+        resultado = (f"Enciclopédia - {n}. A capital de {n} é {capital}. "
+                     f"A cidade tem cerca de {populacao} habitantes. Fonte: enciclopédia.")
+        resposta = (f"A capital de {n} é {capital}. A referência informa que a cidade "
+                    f"tem cerca de {populacao} habitantes.")
     if rnd.random() < 0.3:                     # às vezes a fonte não sabe
         return pergunta_t.format(**v), consulta_t.format(**v), NAO_ENCONTRADO[0], NAO_ENCONTRADO[1]
-    return pergunta_t.format(**v), consulta_t.format(**v), resposta, resposta
+    return pergunta_t.format(**v), consulta_t.format(**v), resultado, resposta
 
 
 # ---------- fase 1: palavras pequenas ----------
@@ -258,7 +297,7 @@ def fase2(rnd, n):
         if tipo == "acao":
             v, obj, comodo, alvo, tag = _acao_aleatoria(rnd)
             pedido = rnd.choice([
-                f"por favor, {v} {alvo}",
+                f"por favor, {ACOES[v]} {alvo}",
                 f"pode {v} {alvo}?",
                 f"você pode {v} {alvo}, por favor?",
                 f"quero que você {ACOES[v]} {alvo}",
@@ -266,8 +305,12 @@ def fase2(rnd, n):
                 f"{ACOES[v].capitalize()} {alvo}, por favor",
                 f"preciso que você {ACOES[v]} {alvo} agora, se possível",
             ])
-            confirm = rnd.choice([f"Ok, {PASSADO[v]} {alvo}.", f"Feito: {PASSADO[v]} {alvo}.",
-                                  f"Claro, {PASSADO[v]} {alvo}."])
+            confirm = rnd.choice([
+                f"Claro. {PASSADO[v].capitalize()} {alvo} como você pediu.",
+                f"Pronto: {PASSADO[v]} {alvo} agora mesmo.",
+                f"Feito. {PASSADO[v].capitalize()} {alvo}. Se precisar de mais alguma coisa, é só dizer.",
+                f"Já cuidei disso: {PASSADO[v]} {alvo}.",
+            ])
             docs.append(f"Usuario: {pedido}\nExecutor: {confirm}\n{_acao([(v, tag)])}")
         elif tipo == "lembrete":
             tarefa, h = rnd.choice(TAREFAS), rnd.randrange(7, 22)
@@ -284,9 +327,9 @@ def fase2(rnd, n):
             v2 = {"ligar": "desligar", "desligar": "ligar", "abrir": "fechar",
                   "fechar": "abrir", "tocar": "parar", "parar": "tocar"}[v]
             docs.append(
-                f"Usuario: {v} {alvo}\nExecutor: Ok, {PASSADO[v]} {alvo}.\n{_acao([(v, tag)])}"
+                f"Usuario: {v} {alvo}\nExecutor: Claro. {PASSADO[v].capitalize()} {alvo} como você pediu.\n{_acao([(v, tag)])}"
                 f"\nUsuario: na verdade, {ACOES[v2]} {alvo}, por favor."
-                f"\nExecutor: Sem problemas, {PASSADO[v2]} {alvo}.\n{_acao([(v2, tag)])}")
+                f"\nExecutor: Sem problemas, mudei de ideia e {PASSADO[v2]} {alvo}.\n{_acao([(v2, tag)])}")
         elif tipo == "aberta":
             pergunta, consulta, resultado, resposta = _aberta(rnd)
             linha_p, linha_r = _pesquisa(consulta, resultado=resultado)
@@ -295,10 +338,9 @@ def fase2(rnd, n):
             k = rnd.choice(["capital", "tempo", "hora", "data", "sala"])
             ctx, resultado = None, None
             if k == "capital":
-                consulta, resultado = _capital_ficticia(rnd)
+                consulta, resultado, final = _capital_ficticia(rnd)
                 pergunta = rnd.choice([f"qual é a {consulta}?", f"qual a {consulta}?",
                                        f"me diga a {consulta}.", f"você sabe qual é a {consulta}?"])
-                final = resultado
             elif k == "tempo":
                 c, q = rnd.choice(CIDADES), rnd.choice(["hoje", "amanhã"])
                 info = _tempo(rnd)
@@ -311,17 +353,23 @@ def fase2(rnd, n):
                 h, m = rnd.randrange(24), rnd.randrange(60)
                 pergunta = rnd.choice(["que horas são?", "me diga a hora, por favor.", "pode me dizer que horas são?"])
                 consulta, ctx = "hora atual", {"hora": (h, m)}
-                final = f"Agora são {h}h{m:02d}."
+                final = f"Agora são {h}h{m:02d}, conforme o relógio do sistema."
             elif k == "data":
                 d = datetime.date(2026, rnd.randint(1, 12), rnd.randint(1, 28))
                 pergunta = rnd.choice(["que dia é hoje?", "qual é a data de hoje?", "me diga a data de hoje, por favor."])
                 consulta, ctx = "data de hoje", {"data": d}
-                final = f"Hoje é {pesquisa.nome_data(d)}."
+                final = f"Hoje é {pesquisa.nome_data(d)}, de acordo com o calendário consultado."
             else:
                 dia, h = rnd.choice(DIAS), rnd.randrange(8, 19)
                 pergunta = f"tem alguma sala livre {dia} às {h}h?"
                 consulta, resultado = _sala(rnd, dia, h)
-                final = resultado.replace("Nenhuma sala livre", "Não há nenhuma sala livre")
+                if "Nenhuma" in resultado:
+                    final = "Não há nenhuma sala livre nesse horário. Posso procurar outro dia ou outro horário."
+                else:
+                    sala = resultado.split(". ")[1].split(" está livre")[0]
+                    capacidade = resultado.split("Capacidade para ")[1].split(" pessoas")[0]
+                    final = (f"A {sala} está livre {dia} às {h}h, com capacidade para {capacidade} pessoas. "
+                             f"Posso reservar agora, se quiser.")
             linha_p, linha_r = _pesquisa(consulta, ctx, resultado)
             docs.append(f"Usuario: {pergunta}\n{linha_p}\n{linha_r}\nExecutor: {final}")
     return docs
@@ -394,10 +442,10 @@ def fase3(rnd, n):
             linha_p, linha_r = _pesquisa(consulta, resultado=resultado)
             usuario = (f"{_intro(rnd)} Preciso marcar um compromisso: {assunto}, {dia} às {h}h. "
                        f"Verifique se há sala livre, avise {pessoa} e crie um lembrete.").strip()
-            if resultado.startswith("Nenhuma"):
+            if "Nenhuma" in resultado:
                 executor = f"Não há sala livre {dia} às {h}h. Posso procurar outro horário ou outro dia?"
             else:
-                sala = resultado.split(" está livre")[0]
+                sala = resultado.split(". ")[1].split(" está livre")[0]
                 executor = (f"{sala} está livre {dia} às {h}h. Vou reservar a sala, avisar {pessoa} e criar o lembrete.\n"
                             + _acao([("reservar", f"{sala} {dia} {h}h"),
                                      ("enviar", f"mensagem {pessoa} {assunto} {dia} {h}h"),
@@ -411,7 +459,7 @@ def fase3(rnd, n):
             p2, r2 = _pesquisa(f"tempo em {c} {q}", resultado=r_tempo)
             frase_tempo = f"Em {c}, {q}, {_frase_tempo(info)}."
             if rnd.random() < 0.5:
-                consulta, resultado = _capital_ficticia(rnd)
+                consulta, resultado, resposta_capital = _capital_ficticia(rnd)
                 p1, r1 = _pesquisa(consulta, resultado=resultado)
                 pais = consulta.split("capital ")[1]
                 usuario = rnd.choice([
@@ -419,7 +467,7 @@ def fase3(rnd, n):
                     f"Me diga duas coisas: a capital {pais} e o tempo em {c} {q}.",
                     f"Qual é a capital {pais}? E aproveitando, como está o tempo em {c} {q}?",
                 ])
-                final = f"{resultado} {frase_tempo}"
+                final = f"{resposta_capital} {frase_tempo}"
             else:
                 pergunta_a, consulta_a, resultado_a, resposta_a = _aberta(rnd)
                 p1, r1 = _pesquisa(consulta_a, resultado=resultado_a)
@@ -444,7 +492,8 @@ def fase3(rnd, n):
             abertura = rnd.choice(["Vou sair, então faça o seguinte:", "Quando eu terminar de jantar:",
                                    "Antes que eu esqueça:", "Preciso de três coisas:"])
             usuario = f"{_intro(rnd)} {abertura} {pedidos[0]}, {pedidos[1]} e {pedidos[2]}.".strip()
-            confirm = "Feito: " + "; ".join(f"{PASSADO[v]} {alvo}" for v, _, _, alvo, _ in acoes) + "."
+            confirm = "Pronto. Concluí as três tarefas: " + "; ".join(
+                f"{PASSADO[v]} {alvo}" for v, _, _, alvo, _ in acoes) + "."
             docs.append(f"Usuario: {usuario}\nExecutor: {confirm}\n{_acao([(v, tag) for v, _, _, _, tag in acoes])}")
         elif tipo == "seguimento":
             v, obj, comodo, alvo, tag = _acao_aleatoria(rnd)
@@ -452,16 +501,16 @@ def fase3(rnd, n):
                 c2 = rnd.choice([c for c in COMODOS if c != comodo])
                 alvo2 = _alvo(obj, c2)
                 docs.append(
-                    f"Usuario: {v} {alvo}\nExecutor: Ok, {PASSADO[v]} {alvo}.\n{_acao([(v, tag)])}"
+                    f"Usuario: {v} {alvo}\nExecutor: Claro. {PASSADO[v].capitalize()} {alvo} como você pediu.\n{_acao([(v, tag)])}"
                     f"\nUsuario: e {alvo2} também, por favor."
-                    f"\nExecutor: Ok, {PASSADO[v]} {alvo2} também.\n{_acao([(v, f'{obj} {c2}')])}")
+                    f"\nExecutor: Feito. {PASSADO[v].capitalize()} {alvo2} também.\n{_acao([(v, f'{obj} {c2}')])}")
             else:
                 v2 = {"ligar": "desligar", "desligar": "ligar", "abrir": "fechar",
                       "fechar": "abrir", "tocar": "parar", "parar": "tocar"}[v]
                 docs.append(
-                    f"Usuario: {v} {alvo}\nExecutor: Ok, {PASSADO[v]} {alvo}.\n{_acao([(v, tag)])}"
+                    f"Usuario: {v} {alvo}\nExecutor: Claro. {PASSADO[v].capitalize()} {alvo} como você pediu.\n{_acao([(v, tag)])}"
                     f"\nUsuario: na verdade, {ACOES[v2]} {alvo}, por favor."
-                    f"\nExecutor: Sem problemas, {PASSADO[v2]} {alvo}.\n{_acao([(v2, tag)])}")
+                    f"\nExecutor: Sem problemas, mudei de ideia e {PASSADO[v2]} {alvo}.\n{_acao([(v2, tag)])}")
         else:
             objetivo, passos, lembrete = rnd.choice(PLANOS)
             usuario = rnd.choice([f"Quero {objetivo}. O que devo fazer?",

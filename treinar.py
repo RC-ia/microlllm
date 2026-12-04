@@ -27,7 +27,7 @@ import torch
 
 from tokenizador import Tokenizador, VOCAB
 from modelo import ModeloMoE, contar_parametros
-from dados import carregar_fase, listar_txt, Sequencia
+from dados import carregar_fase, carregar_fase_exemplos, listar_txt, Sequencia, montar_lote
 import gerar_dados_exemplo
 
 ARQ_CONFIG = os.path.join(RAIZ, "config.json")
@@ -72,8 +72,10 @@ CONFIG_PADRAO = {
     "fases": {
         "fase1": {"nome": "Base de texto longo (sem chamadas)", "pasta": "dados/fase1",
                   "passos": 600, "lote": 4, "seq": 4096, "lr": 3e-4, "checkpointar": True},
-        "fase2": {"nome": "Texto aumentado", "pasta": "dados/fase2", "passos": 2000, "lote": 32, "seq": 128, "lr": 4e-4},
-        "fase3": {"nome": "Texto bem elaborado", "pasta": "dados/fase3", "passos": 1500, "lote": 32, "seq": 256, "lr": 3e-4},
+        "fase2": {"nome": "Texto aumentado", "pasta": "dados/fase2", "passos": 1500, "lote": 8,
+                  "seq": 1024, "lr": 4e-4, "amostragem": "mensagens"},
+        "fase3": {"nome": "Texto bem elaborado", "pasta": "dados/fase3", "passos": 1200, "lote": 4,
+                  "seq": 2304, "lr": 3e-4, "amostragem": "mensagens"},
     },
     "geracao": {
         "temperatura": 0.3,
@@ -210,6 +212,15 @@ def salvar(nome, modelo, otim, scaler, passo, passos, historico, melhor_val, cfg
     atualizar_ultimo(cfg)
 
 
+def carregar_pesos(modelo, ck):
+    try:
+        modelo.load_state_dict(ck["modelo"])
+    except RuntimeError:
+        print("ERRO: o checkpoint salvo não combina com esta versão do modelo (o vocabulário mudou).")
+        print("Apague a pasta 'checkpoints' e treine de novo.")
+        sys.exit(1)
+
+
 def conferir_modelo(ck, cfg):
     if ck.get("modelo_cfg") != dict(cfg["modelo"]):
         print("ERRO: o tamanho do modelo em config.json (parte \"modelo\") é diferente do que")
@@ -267,6 +278,53 @@ def validar(modelo, texto, lote, seq, device, max_janelas=64):
     return soma / peso_total if peso_total > 0 else None
 
 
+def passo_treino_exemplos(modelo, otim, scaler, exemplos, lote, seq, acumulo, clip, device,
+                          checkpointar=False, rnd=None):
+    """Passo de treino no modo 'mensagens': cada amostra é um documento inteiro
+    (uma mensagem ou uma conversa de turnos), com preenchimento no fim."""
+    modelo.train()
+    otim.zero_grad(set_to_none=True)
+    total = 0.0
+    for _ in range(acumulo):
+        escolhas = [exemplos[rnd.randrange(len(exemplos))] for _ in range(lote)]
+        x, y, p = montar_lote(escolhas, seq)
+        x, y, p = x.to(device), y.to(device), p.to(device)
+        with torch.autocast(device_type=device.type, dtype=torch.float16, enabled=scaler.is_enabled()):
+            _, perda = modelo(x, y, p, checkpointar=checkpointar)
+        scaler.scale(perda / acumulo).backward()
+        total += float(perda.item())
+    scaler.unscale_(otim)
+    torch.nn.utils.clip_grad_norm_(modelo.parameters(), clip)
+    scaler.step(otim)
+    scaler.update()
+    return total / acumulo
+
+
+@torch.no_grad()
+def validar_exemplos(modelo, exemplos, lote, seq, device, max_exemplos=64):
+    """Perda de validação no modo 'mensagens'."""
+    if not exemplos:
+        return None
+    modelo.eval()
+    amostra = exemplos[:max_exemplos]
+    soma = peso_total = 0.0
+    for k in range(0, len(amostra), lote):
+        x, y, p = montar_lote(amostra[k:k + lote], seq)
+        x, y, p = x.to(device), y.to(device), p.to(device)
+        modelo(x, y, p)
+        w = float(p.sum())
+        soma += float(modelo.ultima_perda_lm.item()) * w
+        peso_total += w
+    return soma / peso_total if peso_total > 0 else None
+
+
+@torch.no_grad()
+def _uso_do_lote(modelo, x):
+    modelo(x)
+    fracs = torch.stack([b.moe.ultima_distribuicao for b in modelo.blocos]).mean(0)
+    return fracs.tolist()
+
+
 @torch.no_grad()
 def uso_dos_experts(modelo, texto, seq, device):
     """Fração dos tokens enviada a cada expert (média das camadas)."""
@@ -276,7 +334,14 @@ def uso_dos_experts(modelo, texto, seq, device):
     n = min(16, max(1, (texto.numel() - seq - 1) // max(1, seq)))
     inicios = torch.linspace(0, texto.numel() - seq - 1, n).long().tolist()
     x, _, _ = texto.janelas(inicios, seq)
-    modelo(x)
+    return _uso_do_lote(modelo, x)
+
+
+@torch.no_grad()
+def uso_dos_experts_exemplos(modelo, exemplos, seq, device):
+    modelo.eval()
+    x, _, _ = montar_lote(exemplos[:16], seq)
+    return _uso_do_lote(modelo, x.to(device))
     fracs = torch.stack([b.moe.ultima_distribuicao for b in modelo.blocos]).mean(0)
     return fracs.tolist()
 
@@ -297,13 +362,37 @@ def treinar_fase(cfg, nome, interativo=True):
             return "erro"
 
     tok = Tokenizador()
-    dados = carregar_fase(pasta_dados, tok, float(cfg_t["validacao_frac"]))
-    print(f"\n=== {nome.upper()}: {fase['nome']} ===")
-    print(f"Textos: {dados['n_docs']:,} exemplos | tokens de treino: {dados['treino'].numel():,} "
-          f"| tokens de validação: {dados['val'].numel():,}")
-    cobrados = dados["treino"].cobrados()
-    print(f"O modelo é cobrado em {cobrados:,.0f} deles "
-          f"({100 * cobrados / max(1, dados['treino'].numel()):.0f}%): só as respostas do Executor.")
+    lote, seq = int(fase["lote"]), int(fase["seq"])
+    amostragem = str(fase.get("amostragem", "texto")).strip().lower()
+
+    tok = Tokenizador()
+    if amostragem == "mensagens":
+        bruto = carregar_fase_exemplos(pasta_dados, tok, float(cfg_t["validacao_frac"]))
+        treino_ok = [i for i in bruto["treino"] if len(i[0]) <= seq]
+        val_ok = [i for i in bruto["val"] if len(i[0]) <= seq]
+        descartados = len(bruto["treino"]) - len(treino_ok)
+        dados = {"treino": treino_ok, "val": val_ok, "n_docs": bruto["n_docs"], "n_val": bruto["n_val"]}
+        print(f"\n=== {nome.upper()}: {fase['nome']} ===")
+        print(f"Textos: {dados['n_docs']:,} mensagens | treino: {len(treino_ok):,} "
+              f"| validação: {len(val_ok):,}")
+        if descartados:
+            print(f"({descartados:,} mensagens maiores que a janela de {seq} tokens foram descartadas)")
+        tokens = sum(len(i[0]) for i in treino_ok)
+        cobrados = sum(sum(p) for _, _, p in treino_ok)
+        print(f"Cada mensagem é uma amostra separada, preenchida no fim até {seq} tokens.")
+        print(f"O modelo é cobrado em {cobrados:,.0f} de {tokens:,} tokens "
+              f"({100 * cobrados / max(1, tokens):.0f}%): só as respostas do Executor.")
+        if not treino_ok:
+            print(f"ERRO: nenhuma mensagem cabe em {seq} tokens. Aumente 'seq' no config.json.")
+            return "erro"
+    else:
+        dados = carregar_fase(pasta_dados, tok, float(cfg_t["validacao_frac"]))
+        print(f"\n=== {nome.upper()}: {fase['nome']} ===")
+        print(f"Textos: {dados['n_docs']:,} exemplos | tokens de treino: {dados['treino'].numel():,} "
+              f"| tokens de validação: {dados['val'].numel():,}")
+        cobrados = dados["treino"].cobrados()
+        print(f"O modelo é cobrado em {cobrados:,.0f} deles "
+              f"({100 * cobrados / max(1, dados['treino'].numel()):.0f}%): só as respostas do Executor.")
 
     # Revisão: em parte dos passos, o modelo relê os textos das fases anteriores.
     # Sem isso, a fase nova acabava apagando o que só as fases antigas ensinavam.
@@ -333,7 +422,7 @@ def treinar_fase(cfg, nome, interativo=True):
         # Já há treino desta fase: continuar de onde parou.
         ck = torch.load(caminho, map_location=device, weights_only=False)
         conferir_modelo(ck, cfg)
-        modelo.load_state_dict(ck["modelo"])
+        carregar_pesos(modelo, ck)
         otim.load_state_dict(ck["otimizador"])
         if ck.get("scaler") and scaler.is_enabled():
             scaler.load_state_dict(ck["scaler"])
@@ -360,7 +449,7 @@ def treinar_fase(cfg, nome, interativo=True):
         if anterior:
             ck = torch.load(caminho_ckpt(anterior), map_location=device, weights_only=False)
             conferir_modelo(ck, cfg)
-            modelo.load_state_dict(ck["modelo"])
+            carregar_pesos(modelo, ck)
             print(f"Começando a partir do modelo já treinado na {anterior} (treinamento contínuo).")
         elif fases.index(nome) > 0 and interativo:
             r = input(f"As fases anteriores ainda não foram treinadas. O ideal é treinar na ordem "
@@ -368,8 +457,7 @@ def treinar_fase(cfg, nome, interativo=True):
             if r.strip().lower() not in ("s", "sim"):
                 return "cancelado"
 
-    lote, seq = int(fase["lote"]), int(fase["seq"])
-    if dados["treino"].numel() < seq + 2:
+    if amostragem != "mensagens" and dados["treino"].numel() < seq + 2:
         print(f"ERRO: os textos desta fase são poucos demais para uma sequência de {seq} tokens. "
               f"Adicione mais textos em {fase['pasta']}.")
         return "erro"
@@ -378,10 +466,16 @@ def treinar_fase(cfg, nome, interativo=True):
 
     total, ativos = contar_parametros(modelo)
     print(f"Modelo: {total:,} parâmetros no total | {ativos:,} ativos por token")
-    print(f"Dispositivo: {device} | lote {lote} x sequência de {seq} tokens | passos: {passo} -> {fim}\n")
+    if amostragem == "mensagens":
+        print(f"Dispositivo: {device} | lote {lote} mensagens, até {seq} tokens cada | passos: {passo} -> {fim}\n")
+    else:
+        print(f"Dispositivo: {device} | lote {lote} x sequência de {seq} tokens | passos: {passo} -> {fim}\n")
 
-    tokens_t = dados["treino"].to(device)
-    tokens_v = dados["val"].to(device)
+    if amostragem == "mensagens":
+        tokens_t, tokens_v = dados["treino"], dados["val"]
+    else:
+        tokens_t = dados["treino"].to(device)
+        tokens_v = dados["val"].to(device)
     tokens_rev = revisao.to(device) if revisao is not None and revisao.numel() >= seq + 2 else None
     log_cada, val_cada, salvar_cada = int(cfg_t["log_cada"]), int(cfg_t["val_cada"]), int(cfg_t["salvar_cada"])
     t0, ref = time.time(), passo
@@ -393,9 +487,16 @@ def treinar_fase(cfg, nome, interativo=True):
             lr = lr_em(passo, fase, cfg_t)
             for g in otim.param_groups:
                 g["lr"] = lr
-            fonte = tokens_rev if (tokens_rev is not None and random.random() < frac_rev) else tokens_t
-            perda = passo_treino(modelo, otim, scaler, fonte, lote, seq, int(cfg_t["acumulo"]),
-                                 float(cfg_t["grad_clip"]), device, bool(fase.get("checkpointar", False)))
+            if tokens_rev is not None and random.random() < frac_rev:
+                perda = passo_treino(modelo, otim, scaler, tokens_rev, lote, seq, int(cfg_t["acumulo"]),
+                                     float(cfg_t["grad_clip"]), device, bool(fase.get("checkpointar", False)))
+            elif amostragem == "mensagens":
+                perda = passo_treino_exemplos(modelo, otim, scaler, tokens_t, lote, seq, int(cfg_t["acumulo"]),
+                                              float(cfg_t["grad_clip"]), device,
+                                              bool(fase.get("checkpointar", False)), rnd=random)
+            else:
+                perda = passo_treino(modelo, otim, scaler, tokens_t, lote, seq, int(cfg_t["acumulo"]),
+                                     float(cfg_t["grad_clip"]), device, bool(fase.get("checkpointar", False)))
             perdas.append(perda)
             desde_val.append(perda)
             passo += 1
@@ -409,7 +510,10 @@ def treinar_fase(cfg, nome, interativo=True):
                 perdas = []
 
             if passo % val_cada == 0 or passo == fim:
-                val = validar(modelo, tokens_v, lote, seq, device, int(cfg_t["val_max_janelas"]))
+                if amostragem == "mensagens":
+                    val = validar_exemplos(modelo, tokens_v, lote, seq, device, int(cfg_t["val_max_janelas"]))
+                else:
+                    val = validar(modelo, tokens_v, lote, seq, device, int(cfg_t["val_max_janelas"]))
                 media = sum(desde_val) / len(desde_val) if desde_val else float("nan")
                 desde_val = []
                 melhor_val = min(melhor_val, val) if val is not None else melhor_val
@@ -427,7 +531,10 @@ def treinar_fase(cfg, nome, interativo=True):
         print("Salvo. Rode novamente para continuar deste ponto.")
         return "interrompido"
 
-    uso = uso_dos_experts(modelo, tokens_t, seq, device)
+    if amostragem == "mensagens":
+        uso = uso_dos_experts_exemplos(modelo, tokens_t, seq, device)
+    else:
+        uso = uso_dos_experts(modelo, tokens_t, seq, device)
     print("\nUso dos experts (fração dos tokens enviada a cada expert, média das camadas):")
     print("  " + "  ".join(f"e{i}:{u * 100:.0f}%" for i, u in enumerate(uso)))
     if val is not None:

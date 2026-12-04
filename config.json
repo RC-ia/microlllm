@@ -33,27 +33,29 @@
     "fase1": {
       "nome": "Base de texto longo (sem chamadas)",
       "pasta": "dados/fase1",
-      "passos": 600,
-      "lote": 8,
-      "seq": 4096,
+      "passos": 400,
+      "lote": 1,
+      "seq": 32768,
       "lr": 0.0003,
       "checkpointar": true
     },
     "fase2": {
       "nome": "Texto aumentado",
       "pasta": "dados/fase2",
-      "passos": 2000,
-      "lote": 64,
-      "seq": 128,
-      "lr": 0.0004
+      "passos": 3000,
+      "lote": 32,
+      "seq": 1024,
+      "lr": 0.0004,
+      "amostragem": "mensagens"
     },
     "fase3": {
       "nome": "Texto bem elaborado",
       "pasta": "dados/fase3",
-      "passos": 1500,
-      "lote": 64,
-      "seq": 256,
-      "lr": 0.0003
+      "passos": 2200,
+      "lote": 14,
+      "seq": 2304,
+      "lr": 0.0003,
+      "amostragem": "mensagens"
     }
   },
   "geracao": {

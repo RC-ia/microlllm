@@ -32,7 +32,8 @@ def _capital(pais):
 
 def _tempo(cidade, quando):
     info = pesquisa.base()["tempo"][cidade][quando]
-    return f"{info['condicao']}, com {info['temperatura']} graus"
+    # Confere dois fatos copiados da fonte: a condição e a temperatura máxima.
+    return [info["condicao"], f"máxima de {info['temperatura']} graus"]
 
 
 def _hora():
@@ -53,8 +54,10 @@ ITENS = [
     ("ligue a luz da cozinha", None, None, ["<acao>ligar</acao> <objeto>luz cozinha</objeto>"]),
     ("abra a porta do quarto", None, None, ["<acao>abrir</acao> <objeto>porta quarto</objeto>"]),
     ("me lembre de tomar água às 15h", None, None, ["<acao>criar</acao> <objeto>lembrete tomar água 15h</objeto>"]),
-    ("qual é a capital da França?", "capital da França", lambda: _capital("França"), None),
-    ("qual é a capital do Japão?", "capital do Japão", lambda: _capital("Japão"), None),
+    ("qual é a capital da França?", "capital da França",
+     lambda: [_capital("França"), "centro administrativo"], None),
+    ("qual é a capital do Japão?", "capital do Japão",
+     lambda: [_capital("Japão"), "centro administrativo"], None),
     ("como está o tempo em Curitiba hoje?", "tempo em Curitiba hoje", lambda: _tempo("Curitiba", "hoje"), None),
     ("como está o tempo em Recife amanhã?", "tempo em Recife amanhã", lambda: _tempo("Recife", "amanha"), None),
     ("que horas são?", "hora atual", _hora, None),
@@ -103,8 +106,10 @@ def fazer_prova(cfg=None, eco=True):
                 erros.append(f"ação esperada: {acao}")
         if resposta_esp:
             esperado = resposta_esp() if callable(resposta_esp) else resposta_esp
-            if esperado.lower() not in final.lower():
-                erros.append(f"a resposta deveria conter: {esperado}")
+            partes = esperado if isinstance(esperado, (list, tuple)) else [esperado]
+            for parte in partes:
+                if parte.lower() not in final.lower():
+                    erros.append(f"a resposta deveria conter: {parte}")
         if erros:
             falhas.append((pedido, erros, saida))
         else:

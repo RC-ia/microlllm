@@ -29,7 +29,7 @@ import random
 
 import torch
 
-from tokenizador import BOS, EOS
+from tokenizador import BOS, EOS, PAD
 
 
 class Sequencia:
@@ -160,7 +160,7 @@ def codificar_documentos(docs, tok):
 
 def carregar_fase(pasta, tok, frac_val=0.02):
     """Lê a pasta da fase e devolve None (se vazia) ou um dicionário com os
-    textos de treino e de validação já convertidos."""
+    textos de treino e de validação já convertidos em um fluxo contínuo."""
     docs = ler_documentos(pasta)
     if not docs:
         return None
@@ -173,3 +173,41 @@ def carregar_fase(pasta, tok, frac_val=0.02):
         "n_docs": len(docs),
         "n_val": len(val),
     }
+
+
+def codificar_exemplo(doc, tok):
+    """Um documento vira uma amostra independente: (ids, alvos, pesos) com BOS
+    no início. É o formato usado nas fases 2 e 3 (mensagem por mensagem)."""
+    ids, alvos, pesos = codificar_documento(doc, tok)
+    return [BOS] + ids, [ids[0]] + alvos, [0.0] + pesos
+
+
+def carregar_fase_exemplos(pasta, tok, frac_val=0.02):
+    """Como carregar_fase, mas devolve os documentos separados (uma amostra
+    por mensagem, sem misturar mensagens diferentes numa mesma janela)."""
+    docs = ler_documentos(pasta)
+    if not docs:
+        return None
+    random.Random(0).shuffle(docs)
+    n_val = int(len(docs) * frac_val)
+    val, treino = (docs[-n_val:], docs[:-n_val]) if n_val >= 1 else ([], docs)
+    return {
+        "treino": [codificar_exemplo(d, tok) for d in treino],
+        "val": [codificar_exemplo(d, tok) for d in val],
+        "n_docs": len(docs),
+        "n_val": len(val),
+    }
+
+
+def montar_lote(itens, tam):
+    """Empilha amostras de tamanhos diferentes, completando com PAD no fim.
+    O preenchimento não entra na conta da perda (peso 0)."""
+    x = torch.full((len(itens), tam), PAD, dtype=torch.long)
+    y = torch.full((len(itens), tam), PAD, dtype=torch.long)
+    p = torch.zeros((len(itens), tam), dtype=torch.float)
+    for k, (ids, alvos, pesos) in enumerate(itens):
+        n = len(ids)
+        x[k, :n] = torch.tensor(ids, dtype=torch.long)
+        y[k, :n] = torch.tensor(alvos, dtype=torch.long)
+        p[k, :n] = torch.tensor(pesos, dtype=torch.float)
+    return x, y, p

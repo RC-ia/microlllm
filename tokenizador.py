@@ -11,7 +11,8 @@ textos) sem nunca precisar "reaprender" um tokenizador novo.
 
 BOS = 256   # início de texto
 EOS = 257   # fim de texto
-VOCAB = 258
+PAD = 258   # preenchimento (não é texto; só completa o tamanho da amostra)
+VOCAB = 259
 
 
 class Tokenizador:
@@ -20,7 +21,8 @@ class Tokenizador:
         return list(texto.encode("utf-8"))
 
     def decodificar(self, ids):
-        """Lista de ids -> texto (o token de fim de texto vira quebra de linha)."""
+        """Lista de ids -> texto (tokens especiais são ignorados; o de fim
+        de texto vira quebra de linha)."""
         dados = bytearray()
         for i in ids:
             i = int(i)

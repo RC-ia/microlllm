@@ -46,7 +46,12 @@ def carregar_modelo(cfg, device):
         print("AVISO: o config.json mudou depois do treino. Rode TREINAR.bat antes de conversar.")
         return None
     modelo = ModeloMoE(cfg["modelo"], float(cfg["treino"]["aux_experts"]), VOCAB).to(device)
-    modelo.load_state_dict(ck["modelo"])
+    try:
+        modelo.load_state_dict(ck["modelo"])
+    except RuntimeError:
+        print("AVISO: o modelo salvo é de uma versão anterior (o vocabulário mudou).")
+        print("Rode TREINAR.bat para treinar de novo antes de conversar.")
+        return None
     modelo.eval()
     return modelo, ck.get("fase", "?")
 

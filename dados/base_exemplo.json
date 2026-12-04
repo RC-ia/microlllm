@@ -3,141 +3,197 @@
     "Lisboa": {
       "hoje": {
         "condicao": "chuva",
-        "temperatura": 14
+        "temperatura": 14,
+        "minima": 7,
+        "vento": "forte"
       },
       "amanha": {
-        "condicao": "parcialmente nublado",
-        "temperatura": 30
+        "condicao": "sol",
+        "temperatura": 12,
+        "minima": 4,
+        "vento": "calmo"
       }
     },
     "São Paulo": {
       "hoje": {
-        "condicao": "sol",
-        "temperatura": 12
+        "condicao": "chuva",
+        "temperatura": 28,
+        "minima": 24,
+        "vento": "forte"
       },
       "amanha": {
-        "condicao": "garoa",
-        "temperatura": 13
+        "condicao": "nublado",
+        "temperatura": 11,
+        "minima": 7,
+        "vento": "moderado"
       }
     },
     "Rio de Janeiro": {
       "hoje": {
-        "condicao": "chuva",
-        "temperatura": 28
+        "condicao": "parcialmente nublado",
+        "temperatura": 12,
+        "minima": 7,
+        "vento": "calmo"
       },
       "amanha": {
-        "condicao": "sol",
-        "temperatura": 26
+        "condicao": "garoa",
+        "temperatura": 23,
+        "minima": 19,
+        "vento": "forte"
       }
     },
     "Curitiba": {
       "hoje": {
-        "condicao": "nublado",
-        "temperatura": 11
+        "condicao": "sol",
+        "temperatura": 17,
+        "minima": 9,
+        "vento": "calmo"
       },
       "amanha": {
-        "condicao": "sol",
-        "temperatura": 23
+        "condicao": "garoa",
+        "temperatura": 28,
+        "minima": 21,
+        "vento": "calmo"
       }
     },
     "Porto": {
       "hoje": {
-        "condicao": "parcialmente nublado",
-        "temperatura": 12
+        "condicao": "nublado",
+        "temperatura": 11,
+        "minima": 3,
+        "vento": "calmo"
       },
       "amanha": {
-        "condicao": "nublado",
-        "temperatura": 12
+        "condicao": "chuva",
+        "temperatura": 23,
+        "minima": 18,
+        "vento": "forte"
       }
     },
     "Belo Horizonte": {
       "hoje": {
-        "condicao": "garoa",
-        "temperatura": 23
+        "condicao": "sol",
+        "temperatura": 28,
+        "minima": 22,
+        "vento": "forte"
       },
       "amanha": {
-        "condicao": "sol",
-        "temperatura": 28
+        "condicao": "vento forte",
+        "temperatura": 15,
+        "minima": 11,
+        "vento": "forte"
       }
     },
     "Recife": {
       "hoje": {
-        "condicao": "sol",
-        "temperatura": 17
+        "condicao": "garoa",
+        "temperatura": 30,
+        "minima": 25,
+        "vento": "moderado"
       },
       "amanha": {
-        "condicao": "vento forte",
-        "temperatura": 30
+        "condicao": "sol",
+        "temperatura": 27,
+        "minima": 23,
+        "vento": "forte"
       }
     },
     "Salvador": {
       "hoje": {
-        "condicao": "garoa",
-        "temperatura": 11
+        "condicao": "sol",
+        "temperatura": 29,
+        "minima": 24,
+        "vento": "moderado"
       },
       "amanha": {
-        "condicao": "garoa",
-        "temperatura": 28
+        "condicao": "vento forte",
+        "temperatura": 27,
+        "minima": 20,
+        "vento": "moderado"
       }
     },
     "Coimbra": {
       "hoje": {
         "condicao": "parcialmente nublado",
-        "temperatura": 11
+        "temperatura": 28,
+        "minima": 21,
+        "vento": "moderado"
       },
       "amanha": {
-        "condicao": "nublado",
-        "temperatura": 11
+        "condicao": "chuva",
+        "temperatura": 17,
+        "minima": 12,
+        "vento": "forte"
       }
     },
     "Brasília": {
       "hoje": {
-        "condicao": "garoa",
-        "temperatura": 14
+        "condicao": "nublado",
+        "temperatura": 12,
+        "minima": 4,
+        "vento": "moderado"
       },
       "amanha": {
-        "condicao": "chuva",
-        "temperatura": 23
+        "condicao": "garoa",
+        "temperatura": 25,
+        "minima": 19,
+        "vento": "forte"
       }
     },
     "Fortaleza": {
       "hoje": {
-        "condicao": "nublado",
-        "temperatura": 27
+        "condicao": "parcialmente nublado",
+        "temperatura": 19,
+        "minima": 11,
+        "vento": "calmo"
       },
       "amanha": {
         "condicao": "sol",
-        "temperatura": 28
+        "temperatura": 26,
+        "minima": 19,
+        "vento": "calmo"
       }
     },
     "Manaus": {
       "hoje": {
         "condicao": "chuva",
-        "temperatura": 27
+        "temperatura": 14,
+        "minima": 7,
+        "vento": "moderado"
       },
       "amanha": {
-        "condicao": "vento forte",
-        "temperatura": 15
+        "condicao": "sol",
+        "temperatura": 31,
+        "minima": 27,
+        "vento": "forte"
       }
     },
     "Florianópolis": {
       "hoje": {
-        "condicao": "sol",
-        "temperatura": 28
+        "condicao": "garoa",
+        "temperatura": 35,
+        "minima": 29,
+        "vento": "moderado"
       },
       "amanha": {
-        "condicao": "garoa",
-        "temperatura": 30
+        "condicao": "vento forte",
+        "temperatura": 21,
+        "minima": 13,
+        "vento": "moderado"
       }
     },
     "Natal": {
       "hoje": {
-        "condicao": "nublado",
-        "temperatura": 21
+        "condicao": "garoa",
+        "temperatura": 35,
+        "minima": 28,
+        "vento": "calmo"
       },
       "amanha": {
         "condicao": "sol",
-        "temperatura": 27
+        "temperatura": 18,
+        "minima": 11,
+        "vento": "forte"
       }
     }
   },
@@ -196,39 +252,41 @@
       "segunda": [
         8,
         9,
+        10,
         11,
         12,
         13,
         14,
-        15,
-        17
+        15
       ],
       "terca": [
         10,
         13,
-        15,
-        17,
-        18
+        15
       ],
       "quarta": [
+        8,
         9,
         10,
         11,
-        12
+        14,
+        15,
+        18
       ],
       "quinta": [
         8,
+        9,
+        11,
         12,
-        13,
+        14,
         15,
-        16,
         17,
         18
       ],
       "sexta": [
-        8,
         10,
         11,
+        12,
         13,
         14,
         17,
@@ -240,126 +298,65 @@
         11,
         12,
         13,
+        14,
         15,
-        16,
-        17
+        18
       ],
       "domingo": [
-        8,
-        9,
-        11,
-        12,
-        13,
+        10,
         15,
         17
       ]
     },
     "Sala 2": {
       "segunda": [
-        12,
-        15,
-        17
-      ],
-      "terca": [
         8,
         10,
-        13,
+        12,
         14,
-        15
+        18
+      ],
+      "terca": [
+        10,
+        13,
+        16,
+        17,
+        18
       ],
       "quarta": [
         8,
-        9,
+        11,
+        13,
+        14,
         15,
+        16,
         17
       ],
       "quinta": [
-        10,
-        11,
-        12,
-        14
+        8,
+        14,
+        15
       ],
       "sexta": [
         9,
         10,
         11,
-        12,
-        15,
-        18
+        15
       ],
       "sabado": [
-        10,
-        12,
+        8,
         13,
-        14,
-        16
+        17
       ],
       "domingo": [
         8,
-        9,
         10,
-        11,
-        13,
-        14
+        17
       ]
     },
     "Sala 3": {
       "segunda": [
         8,
-        11,
-        15,
-        18
-      ],
-      "terca": [
-        8,
-        9,
-        10,
-        11,
-        12,
-        16,
-        17
-      ],
-      "quarta": [
-        10,
-        13,
-        16,
-        17,
-        18
-      ],
-      "quinta": [
-        8,
-        11,
-        13,
-        14,
-        15,
-        16,
-        17
-      ],
-      "sexta": [
-        8,
-        14,
-        15
-      ],
-      "sabado": [
-        9,
-        10,
-        11,
-        15
-      ],
-      "domingo": [
-        8,
-        13,
-        17
-      ]
-    },
-    "Sala 4": {
-      "segunda": [
-        8,
-        10,
-        17
-      ],
-      "terca": [
-        8,
         9,
         12,
         13,
@@ -367,7 +364,7 @@
         15,
         18
       ],
-      "quarta": [
+      "terca": [
         8,
         10,
         11,
@@ -375,12 +372,12 @@
         13,
         16
       ],
-      "quinta": [
+      "quarta": [
         15,
         17,
         18
       ],
-      "sexta": [
+      "quinta": [
         9,
         10,
         12,
@@ -388,7 +385,7 @@
         16,
         17
       ],
-      "sabado": [
+      "sexta": [
         8,
         9,
         10,
@@ -398,7 +395,7 @@
         16,
         18
       ],
-      "domingo": [
+      "sabado": [
         8,
         10,
         12,
@@ -407,6 +404,74 @@
         16,
         17,
         18
+      ],
+      "domingo": [
+        11,
+        13,
+        16,
+        18
+      ]
+    },
+    "Sala 4": {
+      "segunda": [
+        9,
+        11,
+        12,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "terca": [
+        8,
+        10,
+        11,
+        13,
+        14,
+        15,
+        16
+      ],
+      "quarta": [
+        11,
+        13,
+        14,
+        15,
+        17
+      ],
+      "quinta": [
+        8,
+        9,
+        11,
+        13,
+        15,
+        16,
+        17,
+        18
+      ],
+      "sexta": [
+        8,
+        11,
+        13,
+        15,
+        17
+      ],
+      "sabado": [
+        9,
+        14,
+        15,
+        17,
+        18
+      ],
+      "domingo": [
+        8,
+        10,
+        11,
+        13,
+        14,
+        15,
+        16,
+        17
       ]
     }
   },

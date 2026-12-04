@@ -86,6 +86,9 @@ USANDO OS SEUS PRÓPRIOS TEXTOS
      "Executor:" nem pelas linhas "Resultado:". Ele só é cobrado pelo que
      escreve depois do marcador. Assim aprende a transformar o pedido em
      pesquisa ou ação e a responder usando o resultado, sem decorar fatos.
+   - As linhas "Resultado:" imitam trechos de fontes reais: título, duas ou
+     três frases e indicação da origem. As respostas do Executor são mais
+     elaboradas, citam a fonte e repetem os dados consultados.
    - Por isso, faça os fatos dos seus exemplos variarem. Se toda pergunta
      sobre o mesmo assunto tiver sempre a mesma resposta, o modelo vai
      decorar a resposta em vez de aprender a ler o resultado.
@@ -135,6 +138,10 @@ CONFIG.JSON - O QUE DÁ PARA AJUSTAR
   fases           para cada fase: "passos" (quanto treina), "lote" (quantos
                   textos por vez), "seq" (tamanho do texto por vez) e "lr".
                   Se faltar memória da placa de vídeo, diminua "lote".
+  modo            "menu" mostra as opções ao abrir TREINAR.bat;
+                  "automatico" treina as fases na ordem sem perguntar nada
+                  (é o que o Kaggle usa). Mude para "automatico" se quiser
+                  que o treino comece sozinho.
   geracao         temperatura (criatividade) e top_k na conversa. O padrão
                   é 0,3: um executor deve errar menos por sorteio.
 
